@@ -1,0 +1,16 @@
+{
+  "title": "AnyH: One Action-Chunking Policy for Any Execution Horizon",
+  "short": "AnyH",
+  "subtitle": "One Action-Chunking Policy for Any Execution Horizon",
+  "description": "AnyH makes the execution horizon of an action-chunking policy a runtime input. One set of weights generates a chunk for any integer horizon in a single network pass, so a controller can match the horizon to inference delay and scene speed.",
+  "authors": [
+    { "name": "Guian Fang", "aff": [1], "url": "https://enderfga.cn/" },
+    { "name": "Hai Ci", "aff": [1] },
+    { "name": "Mike Zheng Shou", "aff": [1], "corresponding": true }
+  ],
+  "affiliations": ["Show Lab, National University of Singapore"],
+  "paperPath": "https://arxiv.org/abs/2612.04360",
+  "codeUrl": "https://github.com/Enderfga/AnyH",
+  "contact": "guianfang@u.nus.edu",
+  "bibtex": "@misc{fang2026anyh,\n  title  = {AnyH: One Action-Chunking Policy for Any Execution Horizon},\n  author = {Fang, Guian and Ci, Hai and Shou, Mike Zheng},\n  year   = {2026},\n  eprint = {2612.04360},\n  archivePrefix = {arXiv}\n}"
+}

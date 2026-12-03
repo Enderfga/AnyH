@@ -1,0 +1,240 @@
+---
+import '../styles/global.css';
+import Seo from '../components/Seo.astro';
+import '../styles/page.css';
+import Hero from '../components/Hero';
+import HeroStage from '../components/HeroStage';
+import Citation from '../components/Citation';
+import paper from '../data/paper.json';
+import results from '../data/results.json';
+import { asset, media } from '../lib/assets';
+import mulishFontUrl from '../assets/Mulish-Variable.woff2?url';
+
+const fmt = (v: number) => v.toFixed(3).replace(/^0/, '');
+const sp = results.specialists;
+const specRows = sp.horizons.map((h, i) => ({
+  h,
+  bars: [
+    { key: 'sb-spec', label: 'Specialist', mean: sp.specialist.mean[i], std: sp.specialist.std[i] },
+    { key: 'sb-ours', label: 'AnyH', mean: sp.ours.mean[i], std: sp.ours.std[i] },
+  ],
+}));
+const hw = results.hardware;
+
+// off-menu small multiples: x = log2 h, 95% Wilson intervals over N rollouts
+const om = results.offmenu;
+const wilson = (p: number, n: number) => { const z = 1.96, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, w = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [c - w, c + w]; };
+const PW = 360, PH = 250, PL = 52, PR = 14, PT = 18, PB = 40;
+const px = (h: number) => PL + (Math.log2(h) - 1) / 4 * (PW - PL - PR);
+const omPanels = om.panels.map(pn => {
+  const tr = Object.entries(pn.trained).map(([h, v]) => ({ h: +h, v: v as number, ci: wilson(v as number, om.N) })).sort((a, b) => a.h - b.h);
+  const un = Object.entries(pn.untrained).map(([h, v]) => ({ h: +h, v: v as number, ci: wilson(v as number, om.N) })).sort((a, b) => a.h - b.h);
+  const all = [...tr, ...un];
+  const lo0 = Math.min(...all.map(d => d.ci[0])), hi0 = Math.max(...all.map(d => d.ci[1]));
+  const step = hi0 - lo0 > 0.3 ? 0.2 : 0.1;
+  const lo = Math.floor(lo0 / step) * step, hi = Math.min(1, Math.ceil(hi0 / step) * step);
+  const py = (v: number) => PH - PB - (v - lo) / (hi - lo) * (PH - PT - PB);
+  const ticks = Array.from({ length: Math.round((hi - lo) / step) + 1 }, (_, i) => +(lo + i * step).toFixed(2));
+  const band = 'M ' + tr.map(d => `${px(d.h).toFixed(1)} ${py(d.ci[1]).toFixed(1)}`).join(' L ') + ' L ' + [...tr].reverse().map(d => `${px(d.h).toFixed(1)} ${py(d.ci[0]).toFixed(1)}`).join(' L ') + ' Z';
+  const line = 'M ' + tr.map(d => `${px(d.h).toFixed(1)} ${py(d.v).toFixed(1)}`).join(' L ');
+  return { task: pn.task, tr, un, py, ticks, band, line };
+});
+
+const pageUrl = Astro.site ? new URL(import.meta.env.BASE_URL, Astro.site).href : import.meta.env.BASE_URL;
+const ogImage = Astro.site ? new URL(media('media/og.png'), Astro.site).href : media('media/og.png');
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f5f0" />
+    <link rel="icon" type="image/svg+xml" href={asset('brand/anyh-mark.svg')} />
+    <title>{paper.title}</title>
+    <meta name="description" content={paper.description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={pageUrl} />
+    <meta property="og:title" content={paper.title} />
+    <meta property="og:description" content={paper.description} />
+    <meta property="og:image" content={ogImage} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={paper.title} />
+    <meta name="twitter:description" content={paper.description} />
+    <meta name="twitter:image" content={ogImage} />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@800&display=swap" />
+    <link rel="preload" href={mulishFontUrl} as="font" type="font/woff2" crossorigin />
+      <Seo paper={paper} ogImage={ogImage} />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header is-top" id="site-header">
+      <div class="brand-group">
+        <a class="home-link" href="https://enderfga.cn/" aria-label="Guian Fang, homepage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.2 12 4l8.5 7.2" /><path d="M6 9.6V20h12V9.6" /></svg><span>Guian Fang</span></a>
+        <span class="brand-sep" aria-hidden="true"></span>
+        <a class="wordmark" href="#home" aria-label="AnyH home">Any<span>H</span></a>
+      </div>
+      <nav aria-label="Main navigation">
+        <a href="#overview">Overview</a><a href="#method">Method</a><a href="#results">Results</a><a href="#code">Code</a><a href="#citation">Citation</a>
+      </nav>
+      <a class="nav-lab" href="https://sites.google.com/view/showlab" target="_blank" rel="noreferrer" aria-label="Show Lab"><img class="lab-dark" src={asset('brand/showlab-dark.png')} alt="Show Lab" /><img class="lab-light" src={asset('brand/showlab-light.png')} alt="" aria-hidden="true" /></a>
+    </header>
+    <main id="main">
+      <section class="hero" id="home" aria-labelledby="hero-title">
+        <Hero subtitle={paper.subtitle} authors={paper.authors} affiliation={paper.affiliations[0]} paperUrl={paper.paperPath || undefined} codeUrl={paper.codeUrl} />
+        <figure class="hero-art">
+          <HeroStage client:load />
+          <figcaption>Schematic: the belt speeds up, then inference slows down. Fixed horizons fail, while AnyH changes h at every replan.</figcaption>
+        </figure>
+      </section>
+
+      <section id="overview" class="block">
+        <div class="content-width">
+          <div class="sec-head reveal">
+            <h2>Overview</h2>
+            <p class="lead">One set of weights, any execution horizon, one network pass per chunk.</p>
+          </div>
+          <div class="ov-cols reveal">
+            <article><h3 class="kick kick-red">The trade-off</h3><p>Short horizons stall when inference is slow. Long ones act on stale observations when the scene moves. The right length depends on the deployment.</p></article>
+            <article><h3 class="kick kick-blue">One policy, any h</h3><p>AnyH takes <em>h</em> as an input. Trained on five horizons, it answers every integer from 2 to 32 in one pass.</p></article>
+            <article><h3 class="kick kick-teal">Choosing h</h3><p>A controller sets <em>h</em> from measured latency and scene speed. The policy only executes it.</p></article>
+          </div>
+          <div class="ov-grid reveal">
+            <figure class="paper-figure">
+              <a class="fig-open" href={media('media/teaser.webp')} target="_blank" rel="noreferrer"><img src={media('media/teaser.webp')} alt="A conveyor scene: under a large delay a fixed horizon of 8 misses the parcel while the same model at horizon 20 grasps it; on a fast belt horizon 6 grasps it" width="2000" height="1290" loading="lazy" /></a>
+              <figcaption>One model: h = 8 misses under delay, h = 20 and h = 6 grasp. Neither was trained.</figcaption>
+            </figure>
+            <div class="stats">
+              <article><strong class="c-red">31</strong><div><h4>horizons, one model</h4><p>26 of them never trained.</p></div></article>
+              <article><strong class="c-blue">1</strong><div><h4>network pass per chunk</h4><p>11 to 12 times faster than ten-step sampling.</p></div></article>
+              <article><strong class="c-teal">59/60</strong><div><h4>Franka trials with the dial</h4><p>Best fixed horizon: 51 of 60.</p></div></article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="method" class="block band">
+        <div class="content-width">
+          <div class="sec-head reveal">
+            <h2>Method</h2>
+            <p class="lead">h conditions the target encoder, the flow network and the decoder.</p>
+          </div>
+          <figure class="paper-figure reveal">
+            <a class="fig-open" href={media('media/method.webp')} target="_blank" rel="noreferrer"><img src={media('media/method.webp')} alt="Method overview in four panels: learning with a sampled horizon, single-pass generation, one weight set answering several horizons, and a controller commanding h at deployment" width="2400" height="1293" loading="lazy" /></a>
+          </figure>
+          <div class="method-notes reveal">
+            <article style="--c:var(--red)"><h3>Learning</h3><p>Draw h from {'{'}2, 4, 8, 16, 32{'}'} and supervise only the first h actions.</p></article>
+            <article style="--c:var(--blue)"><h3>Generation</h3><p>One evaluation: <span class="eq">z<sub>h</sub> = z + (h / 32) u(z, o, h)</span>.</p></article>
+            <article style="--c:var(--teal)"><h3>Deployment</h3><p>Under a delay of L steps, any <span class="eq">h ≥ ⌈2L + 2⌉</span> never stalls.</p></article>
+          </div>
+        </div>
+      </section>
+
+      <section id="results" class="block">
+        <div class="content-width">
+          <div class="sec-head reveal">
+            <h2>Results</h2>
+            <p class="lead">Simulation: 300 rollouts per cell from shared initial states.</p>
+          </div>
+          <div class="res-groups">
+            <div class="res-group reveal">
+              <h3>One model against five specialists</h3>
+              <p>robomimic Square, three seeds. Each specialist is trained at its own horizon.</p>
+              <div class="spec-chart">
+                {specRows.map(r => <div class="spec-row">
+                  <span class="spec-h">h = {r.h}</span>
+                  <div class="spec-bars">
+                    {r.bars.map(b => <div class={`sbar ${b.key}`}>
+                      <span class="sbar-track"><i style={`--w:${b.mean * 100}%;--c:${b.key === 'sb-ours' ? 'var(--red)' : 'var(--grey)'}`}></i><u style={`--lo:${Math.max(0, b.mean - b.std) * 100}%;--span:${(Math.min(1, b.mean + b.std) - Math.max(0, b.mean - b.std)) * 100}%`}></u></span>
+                      <b>{fmt(b.mean)}<small>±{fmt(b.std)}</small></b>
+                    </div>)}
+                  </div>
+                </div>)}
+                <div class="spec-legend"><span><i style="--c:var(--grey)"></i>Specialist trained at that h</span><span><i style="--c:var(--red)"></i>AnyH, one model</span><span class="axis">success rate, 0 to 1</span></div>
+              </div>
+            </div>
+
+            <div class="res-group reveal">
+              <h3>Horizons never trained</h3>
+              <p>Every untrained horizon overlaps the band spanned by the trained ones.</p>
+              <div class="om-card">
+                <div class="om-legend"><span><i class="lg-menu"></i>menu h: 2, 4, 8, 16, 32</span><span><i class="lg-off"></i>untrained h: 3, 5, 6, 7, 11, 24</span><span class="axis">95% Wilson intervals, 300 rollouts each</span></div>
+                <div class="om-panels">
+                  {omPanels.map(pn => <svg class="om" viewBox={`0 0 ${PW} ${PH}`} role="img" aria-label={`${pn.task}: success rate against execution horizon`}>
+                    <text class="om-title" x={PL} y={12}>{pn.task}</text>
+                    {pn.ticks.map(t => <g><line class="om-grid" x1={PL} x2={PW - PR} y1={pn.py(t)} y2={pn.py(t)} /><text class="om-yt" x={PL - 8} y={pn.py(t) + 4}>{t.toFixed(1)}</text></g>)}
+                    {[2, 4, 8, 16, 32].map(h => <text class="om-xt" x={px(h)} y={PH - PB + 22}>{h}</text>)}
+                    <path class="om-band" d={pn.band} />
+                    <path class="om-line" d={pn.line} />
+                    {pn.tr.map(d => <g class="om-menu"><line x1={px(d.h)} x2={px(d.h)} y1={pn.py(d.ci[0])} y2={pn.py(d.ci[1])} /><circle cx={px(d.h)} cy={pn.py(d.v)} r={5.2} /></g>)}
+                    {pn.un.map(d => <g class="om-off"><line x1={px(d.h)} x2={px(d.h)} y1={pn.py(d.ci[0])} y2={pn.py(d.ci[1])} /><circle cx={px(d.h)} cy={pn.py(d.v)} r={4.6} /></g>)}
+                  </svg>)}
+                </div>
+                <p class="om-x">execution horizon h (log scale)</p>
+              </div>
+            </div>
+
+            <div class="res-group reveal">
+              <h3>A physical arm under injected delay</h3>
+              <p>Franka at 15 Hz. Each fixed horizon fails at some delay, and the latency dial does not.</p>
+              <table class="hw">
+                <thead><tr><th>Successes of {hw.trials}</th>{hw.delays.map(d => <th>τ = {d.tau}<small>stall-free floor h<sub>min</sub> = {d.hmin}</small></th>)}<th>Total</th></tr></thead>
+                <tbody>{hw.rows.map(r => <tr class={r.ours ? 'ours' : ''}><td>{r.name}</td>{r.v.map(v => <td><span style={`--a:${(v / hw.trials) * 0.16}`}>{v}</span></td>)}<td><span>{r.v.reduce((a, b) => a + b, 0)}/{hw.trials * r.v.length}</span></td></tr>)}</tbody>
+              </table>
+              <figure class="paper-figure robot-figure">
+                <a class="fig-open" href={media('media/robot.webp')} target="_blank" rel="noreferrer"><img src={media('media/robot.webp')} alt="Eight Franka tasks, four frames each, from the initial state to completion: picking into a bowl, pushing, cup stacking and sweeping" width="2200" height="865" loading="lazy" /></a>
+                <figcaption>Eight Franka tasks, one network pass per replan.</figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="code" class="block band">
+        <div class="content-width">
+          <div class="sec-head reveal">
+            <h2>Code</h2>
+            <p class="lead">Training, any-horizon rollouts and the deployment controllers, on the A2A backbone.</p>
+          </div>
+          <div class="code-card reveal"><pre><span class="c"># one model for every horizon</span>
+python scripts/train.py --config configs/square.yaml
+<span class="c"># a trained horizon, an untrained one, and an emulated 4-step delay with the latency dial</span>
+python scripts/eval_robomimic.py --ckpt outputs/square/epoch_0300.pt --h 8
+python scripts/eval_robomimic.py --ckpt outputs/square/epoch_0300.pt --h 11
+python scripts/eval_robomimic.py --ckpt outputs/square/epoch_0300.pt --latency 4 --controller dial</pre></div>
+          <div class="code-links reveal"><a href={paper.codeUrl} target="_blank" rel="noreferrer">GitHub repository</a><a href={`${paper.codeUrl}/blob/main/docs/method.md`} target="_blank" rel="noreferrer">How the code follows the paper</a></div>
+        </div>
+      </section>
+
+      <section id="citation" class="block">
+        <div class="content-width">
+          <div class="sec-head reveal"><h2>Citation</h2></div>
+          <div class="reveal"><Citation bibtex={paper.bibtex} client:visible /></div>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="content-width footer-main">
+        <div class="footer-brand">
+          <a class="wordmark" href="#home">Any<span>H</span></a>
+          <p>{paper.subtitle}</p>
+          <div class="footer-links">{paper.paperPath && <a href={paper.paperPath} target="_blank" rel="noreferrer">Paper</a>}<a href={paper.codeUrl} target="_blank" rel="noreferrer">Code</a><a href="#citation">Citation</a></div>
+        </div>
+        <div class="footer-authors">
+          <h2>Authors</h2>
+          <p class="footer-names">{paper.authors.map(a => <span>{(a as { url?: string }).url ? <a href={(a as { url?: string }).url}>{a.name}</a> : a.name}<sup>{a.aff.join(',')}{(a as { corresponding?: boolean }).corresponding ? '✉' : ''}</sup></span>)}</p>
+          <p class="footer-affiliations">{paper.affiliations.map((n, i) => <span><sup>{i + 1}</sup>{n}</span>)}<span><sup>✉</sup>Corresponding author</span></p>
+          <p class="footer-note">Contact: <a href={`mailto:${paper.contact}`}>{paper.contact}</a></p>
+        </div>
+      </div>
+      <div class="content-width footer-bottom"><span>© 2026 AnyH authors · layout started from the ORBIA project page</span><a href="#home">Back to top ↑</a></div>
+    </footer>
+    <script>
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reveal = new IntersectionObserver(entries => entries.forEach(entry => { if (entry.isIntersecting) { entry.target.classList.add('in'); reveal.unobserve(entry.target); } }), { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+      document.querySelectorAll('.reveal').forEach(el => reduce ? el.classList.add('in') : reveal.observe(el));
+      const header = document.getElementById('site-header')!;
+      const onScroll = () => header.classList.toggle('is-top', window.scrollY < 10);
+      window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+    </script>
+  </body>
+</html>
