@@ -1,0 +1,44 @@
+# AnyH (A2A backbone) on robomimic Square, proficient-human demonstrations.
+# Override any field from the command line, e.g. `python scripts/train.py task.zarr=... train.device=cuda:1`.
+
+task:
+  name: square
+  zarr: data/square_ph_84.zarr
+  hdf5: data/robomimic/square/ph/image_84.hdf5   # used by evaluation to rebuild the environment
+  cameras: [agentview, robot0_eye_in_hand]
+  state_keys: [robot0_eef_pos, robot0_eef_quat]
+  state_dim: 7
+  action_dim: 7
+  image_size: 84
+  max_steps: 400
+
+model:
+  n_obs_steps: 8
+  H_max: 32
+  horizon_menu: [2, 4, 8, 16, 32]
+  latent_dim: 512
+  ae_hidden_dim: 512
+  ae_layers: 4
+  flow_hidden_dim: 512
+  flow_layers: 4
+  flow_mlp_ratio: 4
+  crop: [76, 76]
+  pretrained_vision: true
+  latent_weight: 2.0
+  recon_weight: 0.5
+
+train:
+  seed: 42
+  device: cuda:0
+  batch_size: 32
+  epochs: 300
+  steps_per_epoch: 250
+  lr: 1.0e-4
+  betas: [0.95, 0.999]
+  weight_decay: 1.0e-6
+  warmup_steps: 500
+  ema_power: 0.75
+  pad_after: 7
+  val_ratio: 0.02
+  save_every: 50
+  out_dir: outputs/square
